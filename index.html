@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Лаборатория</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f0b1e; --panel:#1a1433; --panel2:#241b45; --text:#f4f0ff; --muted:#a99fd0;
+  --accent:#8b5cf6; --accent2:#22d3ee; --run:#22c55e; --gold:#fbbf24;
+}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){
+  --bg:#f3f0ff; --panel:#ffffff; --panel2:#efeaff; --text:#1e1440; --muted:#6b5fa0;
+}}
+:root[data-theme="light"]{ --bg:#f3f0ff; --panel:#ffffff; --panel2:#efeaff; --text:#1e1440; --muted:#6b5fa0; }
+:root[data-theme="dark"]{ --bg:#0f0b1e; --panel:#1a1433; --panel2:#241b45; --text:#f4f0ff; --muted:#a99fd0; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Nunito,system-ui,sans-serif}
+#app{display:grid;grid-template-columns:1fr 390px;height:100vh}
+#stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#3b1d7a 0%,#120a2a 70%)}
+#c{width:100%;height:100%;display:block;touch-action:none}
+#title{position:absolute;left:20px;top:14px;font-weight:900;font-size:22px;color:#fff;text-shadow:0 0 12px #8b5cf6}
+#title span{color:var(--accent2)}
+#hint{position:absolute;left:20px;bottom:14px;color:#cbbdff;font-size:13px;opacity:.85}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px;text-align:center}
+.bubble{position:absolute;top:13%;transform:translateX(-50%) scale(.6);opacity:0;background:#fff;color:#1e1440;
+  font-weight:800;font-size:20px;padding:12px 20px;border-radius:20px;box-shadow:0 8px 30px #0006;transition:.25s;max-width:42%;text-align:center;pointer-events:none}
+.bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
+#emoName{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);background:linear-gradient(90deg,#f59e0b,#ec4899);color:#fff;
+  font-weight:900;font-size:22px;padding:8px 20px;border-radius:999px;display:none;white-space:nowrap;box-shadow:0 6px 24px #0007}
+#emoName.on{display:block}
+#hud{position:absolute;left:0;right:0;top:52px;display:none;justify-content:space-between;padding:0 24px;pointer-events:none}
+#hud.on{display:flex}
+.side{background:#0009;border-radius:16px;padding:8px 16px;color:#fff;min-width:150px;text-align:center;backdrop-filter:blur(4px)}
+.side .nm{font-weight:900;font-size:16px}
+.side .sc{font-weight:900;font-size:34px;line-height:1.1;color:var(--gold)}
+.side .tag{font-size:12px;font-weight:800;opacity:.8}
+#round{position:absolute;left:50%;top:58px;transform:translateX(-50%);background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;
+  font-weight:900;padding:8px 18px;border-radius:999px;display:none;white-space:nowrap}
+#round.on{display:block}
+.pop{position:absolute;top:30%;transform:translate(-50%,0);font-weight:900;color:#fff;font-size:30px;pointer-events:none;
+  text-shadow:0 3px 0 #0008,0 0 16px #a855f7;animation:pop 1.2s ease-out forwards;white-space:nowrap}
+.pop.combo{font-size:34px;color:var(--gold);text-shadow:0 3px 0 #0008,0 0 18px #f59e0b}
+.pop.bad{color:#fb7185}
+@keyframes pop{0%{opacity:0;margin-top:20px;scale:.6}15%{opacity:1;scale:1.15}70%{opacity:1;margin-top:-30px;scale:1}100%{opacity:0;margin-top:-60px}}
+#overlay{position:absolute;inset:0;display:none;place-items:center;background:#0a0620b0;z-index:5}
+#overlay.on{display:grid}
+#overlay .card{background:var(--panel);color:var(--text);border-radius:24px;padding:26px 30px;text-align:center;max-width:420px;box-shadow:0 20px 60px #0008}
+#overlay h1{margin:0 0 6px;font-size:34px;font-weight:900}
+#overlay p{margin:6px 0 16px;color:var(--muted);font-weight:700}
+.big{border:0;border-radius:14px;padding:13px 22px;font:900 18px Nunito,sans-serif;color:#fff;cursor:pointer;background:var(--run);box-shadow:0 4px 0 #15803d;margin:4px}
+.confetti{position:absolute;top:-20px;width:10px;height:16px;z-index:6;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#panel{background:var(--panel);padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel2);padding:5px;border-radius:14px}
+#tabs button{border:0;border-radius:10px;padding:10px;font:900 15px Nunito,sans-serif;background:transparent;color:var(--text);cursor:pointer}
+#tabs button.on{background:linear-gradient(135deg,#8b5cf6,#ec4899);color:#fff}
+h2{margin:4px 0 0;font-size:14px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.hero{border:2px solid transparent;border-radius:14px;padding:8px 4px;font:900 13px Nunito,sans-serif;background:var(--panel2);color:var(--text);cursor:pointer;line-height:1.2}
+.hero .face{display:block;width:84px;height:84px;margin:0 auto 4px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#5b3bb3,#1e1440);object-fit:cover}
+.hero.on{border-color:var(--accent);background:linear-gradient(135deg,#8b5cf6,#22d3ee);color:#fff}
+.palette{display:flex;flex-direction:column;gap:9px}
+.grpName{font:900 12px Nunito,sans-serif;letter-spacing:.6px;text-transform:uppercase;margin:0 0 5px 2px}
+.grpRow{display:flex;flex-wrap:wrap;gap:7px}
+.blk{--glow:#8b5cf6;position:relative;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:16px;padding:6px 14px 6px 6px;
+  font:800 14px Nunito,sans-serif;color:#fff;cursor:pointer;text-shadow:0 1px 2px #0005;
+  box-shadow:0 6px 16px -6px var(--glow), inset 0 1px 0 #fff6, inset 0 -2px 0 #0003;transition:transform .15s, box-shadow .15s, filter .15s}
+.blk::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#fff3,transparent 55%);pointer-events:none}
+.blk .ic{width:30px;height:30px;border-radius:11px;display:grid;place-items:center;font-size:17px;background:#fff3;backdrop-filter:blur(4px);box-shadow:inset 0 0 0 1px #fff5}
+.blk:hover{transform:translateY(-3px) scale(1.04);box-shadow:0 10px 24px -6px var(--glow), 0 0 18px -4px var(--glow), inset 0 1px 0 #fff6;filter:saturate(1.15)}
+.blk:active{transform:scale(.95)}
+.blk.tap{animation:tap .35s ease}
+@keyframes tap{0%{transform:scale(.9)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.blk.emo{outline:2px solid #fff8;outline-offset:-3px}
+.prog{list-style:none;margin:8px 0 0;padding:10px;min-height:90px;background:var(--panel2);border-radius:18px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 2px 10px #0003}
+.hat{align-self:flex-start;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-weight:900;font-size:14px;padding:9px 16px;border-radius:999px;box-shadow:0 6px 16px -6px #f59e0b}
+.prog .empty{color:var(--muted);font-size:14px;padding:12px 8px}
+.step{--glow:#8b5cf6;position:relative;display:flex;align-items:center;gap:6px;border-radius:16px;padding:6px 8px 6px 6px;color:#fff;font-weight:800;font-size:14px;
+  box-shadow:0 6px 16px -8px var(--glow), inset 0 1px 0 #fff6;animation:pop-in .25s ease}
+@keyframes pop-in{from{opacity:0;transform:translateY(-6px) scale(.96)}to{opacity:1;transform:none}}.step.active{outline:3px solid #fff;box-shadow:0 0 22px var(--glow)}
+.step .num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#0003;font-size:12px}
+.step .ic{width:28px;height:28px;border-radius:10px;display:grid;place-items:center;background:#fff3;font-size:16px}
+.step .lbl{flex:1;display:flex;align-items:center;gap:8px}
+.step input{width:100%;min-width:0;border:0;border-radius:6px;padding:4px 6px;font:700 13px Nunito,sans-serif}
+.step button{border:0;background:#0003;color:#fff;border-radius:9px;width:26px;height:26px;cursor:pointer;font-weight:900}
+.step button:hover{background:#0005}
+.row{display:flex;gap:8px;align-items:center}
+.go{flex:1;border:0;border-radius:14px;padding:13px;font:900 19px Nunito,sans-serif;background:var(--run);color:#fff;cursor:pointer;box-shadow:0 4px 0 #15803d}
+.go:disabled{opacity:.55;cursor:default}
+.ghost{border:0;border-radius:14px;padding:13px 12px;font:800 14px Nunito,sans-serif;background:var(--panel2);color:var(--text);cursor:pointer}
+select,.txt{border:0;border-radius:10px;padding:9px;font:800 14px Nunito,sans-serif;background:var(--panel2);color:var(--text)}
+.txt{flex:1;min-width:0}
+.save{border:0;border-radius:12px;padding:10px 12px;font:900 14px Nunito,sans-serif;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;cursor:pointer}
+.mine{display:flex;flex-wrap:wrap;gap:6px}
+.mine span{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border-radius:10px;padding:6px 8px;font-weight:800;font-size:13px}
+.mine button{border:0;background:#0003;color:var(--text);border-radius:6px;cursor:pointer;font-weight:900}
+.path{display:flex;flex-direction:column;gap:5px}
+.path div{display:flex;justify-content:space-between;background:var(--panel2);border-radius:10px;padding:7px 10px;font-weight:800;font-size:14px}
+.path div.cur{outline:2px solid var(--accent)}
+.combos{font-size:13px;font-weight:700;color:var(--muted);background:var(--panel2);border-radius:12px;padding:8px 10px;line-height:1.55}
+.combos b{color:var(--text)}
+.note{color:var(--muted);font-weight:700;font-size:13px;margin:0}
+.hidden{display:none!important}
+@media (max-width:860px){
+  #app{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto}
+  .side{min-width:110px;padding:6px 10px}.side .sc{font-size:26px}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="title">3D <span>Лаборатория</span></div>
+    <div id="round"></div>
+    <div id="hud">
+      <div class="side"><div class="tag">ТЫ</div><div class="nm" id="nmA"></div><div class="sc" id="scA">0</div></div>
+      <div class="side"><div class="tag" id="tagB">БОТ</div><div class="nm" id="nmB"></div><div class="sc" id="scB">0</div></div>
+    </div>
+    <div class="bubble" id="bubA" style="left:30%"></div>
+    <div class="bubble" id="bubB" style="left:70%"></div>
+    <div id="emoName"></div>
+    <div id="hint">🖱️ Крути сцену мышкой, колёсиком приближай</div>
+    <div id="overlay"><div class="card" id="ovCard"></div></div>
+    <div id="loading">Загружаю героев…</div>
+  </div>
+
+  <div id="panel">
+    <div id="tabs">
+      <button data-mode="train" class="on">🎨 Мастерская</button>
+      <button data-mode="tour">🏆 Турнир</button>
+    </div>
+
+    <!-- МАСТЕРСКАЯ ЭМОЦИЙ -->
+    <section id="train">
+      <h2>🦸 1. Выбери героя</h2>
+      <div class="heroes" id="trainHeroes"></div>
+      <h2 style="margin-top:10px">🧱 2. Собери эмоцию из блоков</h2>
+      <div class="palette" id="trainPalette"></div>
+      <ol class="prog" id="trainProg"></ol>
+      <div class="row" style="margin-top:8px">
+        <select id="times" title="Сколько раз повторить"><option value="1">🔁 ×1</option><option value="2">🔁 ×2</option><option value="3">🔁 ×3</option></select>
+        <button class="go" id="trainRun">▶ Запуск</button>
+        <button class="ghost" id="trainClear">Очистить</button>
+      </div>
+      <h2 style="margin-top:12px">💾 3. Назови свою эмоцию</h2>
+      <div class="row">
+        <select id="emoIcon">
+          <option>😄</option><option>🤩</option><option>😎</option><option>🥳</option><option>😡</option>
+          <option>😢</option><option>😱</option><option>🤪</option><option>😴</option><option>🔥</option>
+        </select>
+        <input class="txt" id="emoTitle" maxlength="18" placeholder="Например: Ура, каникулы!">
+        <button class="save" id="emoSave">Сохранить</button>
+      </div>
+      <p class="note" id="emoNote">Сохранённая эмоция станет твоим блоком — её можно взять в турнир!</p>
+      <div class="mine" id="mine"></div>
+    </section>
+
+    <!-- ТУРНИР -->
+    <section id="tour" class="hidden">
+      <div id="tourPick">
+        <h2>⚔️ Выбери своего бойца</h2>
+        <div class="heroes" id="tourHeroes"></div>
+        <p class="note" style="margin:10px 0">👆 Нажми на портрет героя. Впереди 3 боя: соперник, полуфинал и финал с Боссом 👑. Собирай комбо из 5 движений — судья считает очки! Твои эмоции из Мастерской тоже можно брать.</p>
+        <button class="go" id="tourStart" style="width:100%">🏆 Начать турнир</button>
+      </div>
+      <div id="tourBattle" class="hidden">
+        <h2>🗺️ Путь к кубку</h2>
+        <div class="path" id="path"></div>
+        <h2 style="margin-top:10px">🧱 Движения</h2>
+        <div class="palette" id="tourPalette"></div>
+        <h2 style="margin-top:10px">🥊 Моё комбо (<span id="cnt">0</span>/5)</h2>
+        <ol class="prog" id="tourProg"></ol>
+        <div class="row" style="margin-top:8px">
+          <button class="go" id="fight">⚔️ В бой!</button>
+          <button class="ghost" id="tourClear">Очистить</button>
+        </div>
+        <h2 style="margin-top:10px">✨ Секретные связки</h2>
+        <div class="combos" id="combos"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+/* ============ ДВИЖЕНИЯ, ОЧКИ, СВЯЗКИ ============ */
+const MOVES = {
+  dance: {label:'Танцевать',   icon:'💃', color:'#a855f7', clip:'dance', secs:3, pts:4},
+  dance2:{label:'Супертанец',  icon:'🕺', color:'#d946ef', clip:'dance2', secs:3, pts:4},
+  jump:  {label:'Прыгнуть',    icon:'🦘', color:'#3b82f6', clip:'jump', pts:3},
+  punch: {label:'Удар',        icon:'🥊', color:'#ef4444', clip:'punch', secs:2.2, pts:3},
+  spin:  {label:'Покрутиться', icon:'🌀', color:'#8b5cf6', spin:true, pts:4},
+  run:   {label:'Бежать',      icon:'🏃', color:'#f97316', clip:'run', secs:1.6, pts:2},
+  walk:  {label:'Шагать',      icon:'🚶', color:'#64748b', clip:'walk', secs:1.8, pts:1},
+  wave:  {label:'Помахать',    icon:'👋', color:'#06b6d4', clip:'wave', pts:2},
+  cheer: {label:'Радоваться',  icon:'🎉', color:'#22c55e', clip:'cheer', secs:2.4, pts:2},
+  fall:  {label:'Упасть',      icon:'💫', color:'#78716c', clip:'fall', pts:1},
+};
+const EXTRA = {
+  say:  {label:'Сказать', icon:'💬', color:'#eab308'},
+  wait: {label:'Пауза 1 сек', icon:'⏸️', color:'#0ea5e9'},
+};
+// анимации ищем в модели по имени, по порядку
+const CLIPS = {
+  idle:  [/^idle/i],
+  dance: [/^hip_hop_dance(_1)?$/i, /^all_night/i, /^pop_dance/i, /^joyful/i, /dance/i],
+  dance2:[/^all_night/i, /^hip_hop_dance_2/i, /^pop_dance/i, /^joyful/i, /dance/i],
+  jump:  [/^regular_jump/i, /jump/i, /^victory/i],
+  punch: [/^punch/i],
+  run:   [/^running/i],
+  walk:  [/^walking/i],
+  wave:  [/^wave/i],
+  cheer: [/^victory/i],
+  angry: [/angry/i, /^punch/i],
+  fall:  [/^falling/i, /^dead/i, /^knock/i, /^dying/i],
+};
+const ONCE = ['jump','punch','wave','cheer','fall','angry'];
+const COMBOS = [
+  {a:'jump',  b:'punch', name:'СУПЕРУДАР',        bonus:5},
+  {a:'run',   b:'jump',  name:'ПРЫЖОК С РАЗБЕГА', bonus:4},
+  {a:'dance', b:'spin',  name:'ВИХРЬ',            bonus:4},
+  {a:'punch', b:'cheer', name:'ЧИСТАЯ ПОБЕДА',    bonus:3},
+  {a:'wave',  b:'dance2',name:'ПРИВЕТ-ТАНЕЦ',     bonus:3},
+  {a:'walk',  b:'run',   name:'РАЗГОН',           bonus:3},
+];
+
+/* ============ МОИ ЭМОЦИИ (сохраняются в этом браузере) ============ */
+let EMOS = [];
+try { EMOS = JSON.parse(localStorage.getItem('lab_emos') || '[]'); } catch(e) {}
+const saveEmos = () => { try { localStorage.setItem('lab_emos', JSON.stringify(EMOS)); } catch(e) {} };
+const emoPts = e => Math.min(9, e.steps.reduce((s, x) => s + (MOVES[x.id] ? MOVES[x.id].pts : 0), 0) + 1);
+// группы блоков: название и неоновый градиент
+const CATS = {
+  move: {name:'🏃 Движения',  g:['#2563eb', '#06b6d4']},
+  dance:{name:'💃 Танцы',     g:['#9333ea', '#ec4899']},
+  fight:{name:'🥊 Бой',       g:['#dc2626', '#f97316']},
+  mood: {name:'😊 Настроение',g:['#059669', '#84cc16']},
+  fx:   {name:'✨ Эффекты',   g:['#d97706', '#facc15']},
+  emo:  {name:'⭐ Мои эмоции',g:['#6d28d9', '#db2777']},
+};
+const CAT_OF = {jump:'move', run:'move', walk:'move', spin:'move', dance:'dance', dance2:'dance', punch:'fight', angry:'fight', fall:'fight',
+  wave:'mood', cheer:'mood', say:'fx', color:'fx', wait:'fx'};
+const block = id => {
+  let b;
+  if (MOVES[id]) b = MOVES[id];
+  else if (EXTRA[id]) b = EXTRA[id];
+  else { const e = EMOS.find(e => 'emo:' + e.key === id);
+    b = e ? {label:e.name, icon:e.icon, emo:e, pts:emoPts(e)} : {label:'?', icon:'❔', pts:0}; }
+  const cat = b.emo ? 'emo' : (CAT_OF[id] || 'fx');
+  return {...b, cat, grad:`linear-gradient(135deg, ${CATS[cat].g[0]}, ${CATS[cat].g[1]})`, glow:CATS[cat].g[0]};
+};
+
+function scoreSteps(combo){
+  const out = [];
+  combo.forEach((m, i) => {
+    const b = block(m);
+    let pts = b.pts, text = `+${b.pts}`, kind = '';
+    if (b.emo) text = `${b.icon} МОЯ ЭМОЦИЯ +${b.pts}`;
+    if (i > 0) {
+      const prev = combo[i-1];
+      if (prev === m) { pts -= 3; text = 'ПОВТОР −3'; kind = 'bad'; }
+      const c = COMBOS.find(c => c.a === prev && c.b === m);
+      if (c) { pts += c.bonus; text = `${c.name} +${c.bonus + b.pts}`; kind = 'combo'; }
+    }
+    out.push({pts, text, kind});
+  });
+  if (new Set(combo).size === combo.length && combo.length === 5) out.push({pts:3, text:'ВСЁ РАЗНОЕ +3', kind:'combo'});
+  return out;
+}
+const total = c => scoreSteps(c).reduce((s, x) => s + x.pts, 0);
+const MOVE_IDS = Object.keys(MOVES).filter(id => id !== 'fall');
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+function botCombo(level){
+  const tries = level === 0 ? 1 : level === 1 ? 6 : 220;
+  let best = null, bestS = -99;
+  for (let t = 0; t < tries; t++) {
+    const c = Array.from({length:5}, () => rnd(MOVE_IDS));
+    const s = total(c);
+    if (s > bestS) { best = c; bestS = s; }
+  }
+  return best;
+}
+
+/* ============ ГЕРОИ ============ */
+const HEROES = [
+  // voice: m/f — мужской/женский голос, pitch — высота, rate — скорость
+  {id:'fox',     name:'Фокси',   icon:'🦊', voice:{g:'m', pitch:1.45, rate:1.12}},
+  {id:'alien',   name:'Зигги', icon:'👽', voice:{g:'m', pitch:1.85, rate:1.2}},
+  {id:'dragon',  name:'Дракс',      icon:'🐉', voice:{g:'m', pitch:.55, rate:.88}},
+  {id:'crystal', name:'Глитч',     icon:'💎', voice:{g:'f', pitch:1.05, rate:1}},
+  {id:'cyber',   name:'Нео',   icon:'😎', voice:{g:'m', pitch:.95, rate:1.08}},
+  {id:'girl',    name:'Нова',    icon:'⭐', voice:{g:'f', pitch:1.55, rate:1.12}},
+  {id:'chameleon', name:'Хрома',   icon:'🦎', voice:{g:'m', pitch:1.25, rate:1.05}},
+  {id:'pumpkin', name:'Хекс',   icon:'🎃', voice:{g:'m', pitch:.8, rate:1}},
+  {id:'astro',   name:'Рифт', icon:'🚀', voice:{g:'m', pitch:1.05, rate:.98}},
+  {id:'gorilla', name:'Рамбл',  icon:'🦍', voice:{g:'m', pitch:.6, rate:.92}},
+  {id:'shark',   name:'Финкс',  icon:'🦈', voice:{g:'m', pitch:.85, rate:1.08}},
+  {id:'axolotl', name:'Аксель', icon:'🩷', voice:{g:'f', pitch:1.35, rate:1.08}},
+];
+const heroById = id => HEROES.find(h => h.id === id);
+const MODELS = {};
+const HERO_H = 9.6;
+
+/* ============ СЦЕНА ============ */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x3b0764, 40, 95);
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.minDistance = 5; controls.maxDistance = 45; controls.maxPolarAngle = Math.PI*.49;
+let camMode = 'solo';
+function fitDist(halfW){ const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect); return Math.max(halfW / Math.tan(hf / 2), 14); }
+function camSolo(){ camMode = 'solo'; const d = fitDist(8.6); camera.position.set(-d * .18, d * .36, d); controls.target.set(0, 4.5, 0); }
+function camDuel(){ camMode = 'duel'; const d = fitDist(8.8); camera.position.set(0, d * .34, d); controls.target.set(0, 4.5, 0); }
+camSolo();
+
+scene.add(new THREE.HemisphereLight(0xe9e3ff, 0x2a2360, 2.2));
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(4, 10, 8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -10; key.shadow.camera.right = 10; key.shadow.camera.top = 10; key.shadow.camera.bottom = -10;
+scene.add(key);
+const front = new THREE.DirectionalLight(0xffffff, 1.1); front.position.set(0, 4, 12); scene.add(front);
+const neonA = new THREE.PointLight(0x22d3ee, 40, 22); neonA.position.set(-6, 3, 2); scene.add(neonA);
+const neonB = new THREE.PointLight(0xec4899, 40, 22); neonB.position.set(6, 3, -2); scene.add(neonB);
+/* ============ АРЕНА-СТАДИОН ============ */
+const neon = c => new THREE.MeshBasicMaterial({color:c});
+// пол и сцена
+const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({color:0x3b0764, emissive:0x2e1065, emissiveIntensity:.6, roughness:.8}));
+ground.rotation.x = -Math.PI/2; ground.position.y = -.31; scene.add(ground);
+function floorTex(){ // логотип в центре танцпола (прозрачный фон)
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.strokeStyle = '#f0abfc'; x.lineWidth = 12; x.shadowColor = '#ec4899'; x.shadowBlur = 30;
+  x.beginPath(); x.arc(S/2, S/2, 330, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = '#67e8f9'; x.shadowColor = '#22d3ee'; x.lineWidth = 8; x.beginPath(); x.arc(S/2, S/2, 390, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = '#ffffff'; x.shadowColor = '#a855f7'; x.shadowBlur = 40; x.font = '900 190px Nunito, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('3D LAB', S/2, S/2);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
+}
+const fTex = floorTex();
+const tmpM0 = new THREE.Matrix4();
+// тёмный зеркальный пол до трибун
+const DF_R = 10.4;
+const floorGrad = (() => { const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  const g = x.createRadialGradient(S/2, S/2, 10, S/2, S/2, S/2); g.addColorStop(0, '#f472b6'); g.addColorStop(.3, '#c026d3'); g.addColorStop(.65, '#7c3aed'); g.addColorStop(1, '#4c1d95');
+  x.fillStyle = g; x.fillRect(0, 0, S, S); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })();
+const floor = new THREE.Mesh(new THREE.CircleGeometry(DF_R, 96), new THREE.MeshStandardMaterial({map:floorGrad, emissiveMap:floorGrad, emissive:0xffffff, emissiveIntensity:.17, roughness:.22, metalness:.35, color:0xb8acd6}));
+floor.rotation.x = -Math.PI/2; floor.position.y = 0; floor.receiveShadow = true; scene.add(floor);
+[[3.2, 0x8b5cf6, .5], [7.2, 0x22d3ee, .35]].forEach(([r, c, o]) => {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + .04, 128), new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, toneMapped:false}));
+  ring.rotation.x = -Math.PI/2; ring.position.y = .006; scene.add(ring);
+});
+// лазерное шоу: несколько лучей с трибун
+const LASERS = [];
+const LCOLS = [0x22d3ee, 0xf0abfc, 0x4ade80, 0xa78bfa];
+const beamG = new THREE.CylinderGeometry(.03, .03, 1, 6, 1, true); beamG.translate(0, .5, 0);
+const glowG = new THREE.CylinderGeometry(.12, .12, 1, 8, 1, true); glowG.translate(0, .5, 0);
+function initLasers(){ LCOLS.forEach((c, i) => {
+  const a = T0 + TL * (i + .5) / LCOLS.length, r = R0 + 3.2;
+  const pos = new THREE.Vector3(Math.sin(a) * r, 4.6, Math.cos(a) * r);
+  const mk = (g, o) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, fog:false, toneMapped:false}));
+  const beam = mk(beamG, .9), glow = mk(glowG, .12);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), new THREE.MeshBasicMaterial({color:c, toneMapped:false}));
+  head.position.copy(pos); beam.position.copy(pos); glow.position.copy(pos);
+  scene.add(beam, glow, head);
+  LASERS.push({beam, glow, pos, ph:i * 1.7, sp:.35 + (i % 3) * .12, side:i % 2 ? 1 : -1});
+}); }
+// лазерные узоры на полу: звёзды, кольца, спирали; в центре вокруг героя пусто
+function patTex(kind){
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.translate(S/2, S/2); x.strokeStyle = '#fff'; x.shadowColor = '#fff'; x.shadowBlur = 14; x.lineCap = 'round';
+  const star = (cx, cy, r) => { x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI/2 + k * Math.PI/5, rr = k % 2 ? r * .45 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.stroke(); };
+  if (kind === 0) { x.lineWidth = 6; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; star(Math.cos(a) * 400, Math.sin(a) * 400, 46); }
+    x.lineWidth = 3; x.setLineDash([4, 22]); x.beginPath(); x.arc(0, 0, 470, 0, Math.PI * 2); x.stroke(); }
+  if (kind === 1) { x.lineWidth = 4; for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2; x.beginPath();
+      for (let s = 0; s <= 30; s++) { const r = 210 + s * 9.5, a = a0 + s * .045; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.stroke(); } }
+  if (kind === 2) { x.lineWidth = 5; [250, 330].forEach(r => { x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke(); });
+    x.lineWidth = 3; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; x.beginPath(); x.arc(Math.cos(a) * 290, Math.sin(a) * 290, 14, 0, Math.PI * 2); x.stroke(); } }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+}
+const PATS = [0, 1, 2].map(k => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(DF_R * 2, DF_R * 2), new THREE.MeshBasicMaterial({map:patTex(k), transparent:true, opacity:.6,
+    blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false}));
+  m.rotation.x = -Math.PI/2; m.position.y = .012 + k * .003; scene.add(m); return {m, k};
+});
+function updatePatterns(t){
+  PATS.forEach(({m, k}) => {
+    m.rotation.z = t * (k === 1 ? -.12 : .08) * (1 + hype * 2) + k;
+    m.material.color.setHSL((t * .06 + k * .33) % 1, 1, .62);
+    m.material.opacity = (.25 + .22 * (Math.sin(t * (.7 + k * .3) + k * 2) * .5 + .5)) * (1 + hype * .6);
+  });
+}
+const lDir = new THREE.Vector3(), lTgt = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
+let laserT = 0;
+function updateLasers(t, dt){
+  laserT += dt * (1 + hype * 2.2);
+  LASERS.forEach(L => {
+    const u = laserT * L.sp + L.ph;
+    lTgt.set(Math.sin(u) * 14 * L.side, 18 + Math.sin(u * .7) * 6, -6 + Math.cos(u * .8) * 8); // только вверх, в небо
+    lDir.subVectors(lTgt, L.pos).normalize();
+    [L.beam, L.glow].forEach(m => { m.quaternion.setFromUnitVectors(UPV, lDir); m.scale.set(1, 34, 1); });
+    const o = .4 + hype * .3; L.beam.material.opacity = o; L.glow.material.opacity = .08 + hype * .1;
+  });
+}
+const logo = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), new THREE.MeshBasicMaterial({map:fTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, toneMapped:false}));
+logo.rotation.x = -Math.PI/2; logo.position.y = .01; scene.add(logo);
+const edge = new THREE.Mesh(new THREE.TorusGeometry(DF_R + .05, .08, 8, 128), neon(0x22d3ee)); edge.rotation.x = Math.PI/2; scene.add(edge);// трибуны: ярусы по кругу, спереди (где камера) — проход
+const GAP = Math.PI * .62, T0 = GAP/2, TL = Math.PI*2 - GAP;
+const seatCols = [0x7c3aed, 0xc026d3, 0x6d28d9, 0xdb2777, 0x7e22ce, 0xa21caf];
+const ROWS = 6, ROW_D = 1.25, ROW_H = .62, R0 = 10.5;
+for (let k = 0; k < ROWS; k++) {
+  const r = R0 + k * ROW_D, h = (k + 1) * ROW_H;
+  // подступенок (вертикальная стенка, смотрит на арену)
+  const riser = new THREE.Mesh(new THREE.CylinderGeometry(r, r, ROW_H, 80, 1, true, T0, TL),
+    new THREE.MeshStandardMaterial({color:0x4c1d95, emissive:0x4c1d95, emissiveIntensity:.7, side:THREE.DoubleSide}));
+  riser.position.y = h - ROW_H/2 - .3; scene.add(riser);
+  // ступенька с сиденьями
+  const seat = new THREE.Mesh(new THREE.RingGeometry(r, r + ROW_D, 80, 1, T0 - Math.PI/2, TL),
+    new THREE.MeshStandardMaterial({color:seatCols[k], emissive:seatCols[k], emissiveIntensity:.5, roughness:.5, side:THREE.DoubleSide}));
+  seat.rotation.x = -Math.PI/2; seat.position.y = h - .3; scene.add(seat);
+  // неоновая кромка
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(r + .01, r + .01, .07, 80, 1, true, T0, TL), neon(k % 2 ? 0xa855f7 : 0x22d3ee));
+  lip.material.side = THREE.DoubleSide; lip.position.y = h - .33; scene.add(lip);
+}
+// задняя стена стадиона
+const wall = new THREE.Mesh(new THREE.CylinderGeometry(R0 + ROWS * ROW_D, R0 + ROWS * ROW_D, 2.5, 80, 1, true, T0, TL),
+  new THREE.MeshStandardMaterial({color:0x6b21a8, emissive:0x6b21a8, emissiveIntensity:.6, side:THREE.DoubleSide}));
+wall.position.y = ROWS * ROW_H + .95; scene.add(wall);
+// кольцо прожекторов под крышей
+const roof = new THREE.Mesh(new THREE.TorusGeometry(R0 + ROWS * ROW_D - .5, .12, 8, 120), neon(0xf0abfc));
+roof.rotation.x = Math.PI/2; roof.position.y = ROWS * ROW_H + 6.5; scene.add(roof);
+for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, rr = R0 + ROWS * ROW_D - .5;
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), neon(i % 2 ? 0xffffff : 0xfde047));
+  lamp.position.set(Math.sin(a) * rr, ROWS * ROW_H + 6.3, Math.cos(a) * rr); scene.add(lamp); }
+// небо: градиент + звёзды
+(() => {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 512; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#05030f'); g.addColorStop(.45, '#1e0b4b'); g.addColorStop(.62, '#7e22ce'); g.addColorStop(.72, '#db2777'); g.addColorStop(1, '#120a2a');
+  x.fillStyle = g; x.fillRect(0, 0, 16, 512);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 16), new THREE.MeshBasicMaterial({map:tx, side:THREE.BackSide, fog:false}));
+  scene.add(sky);
+  const pts = []; for (let i = 0; i < 700; i++) { const u = Math.random() * Math.PI * 2, v = Math.random() * .9 + .1, r = 65;
+    pts.push(Math.cos(u) * Math.cos(v) * r, Math.sin(v) * r, Math.sin(u) * Math.cos(v) * r); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff, size:.35, fog:false})));
+})();let hype = 0; // 0 — спокойно, 1 — трибуны радуются
+const cheer = (s = 1) => { hype = Math.max(hype, s); };
+// зрители — настоящие 3D-герои на первых рядах, немного, но живые
+const CROWD = [];
+const SEATS = [];
+[[1, 6], [3, 4]].forEach(([k, n]) => {
+  const r = R0 + k * ROW_D + .62;
+  for (let i = 0; i < n; i++) { const a = T0 + TL * (.08 + .84 * (i + .5) / n);
+    SEATS.push({x:Math.sin(a) * r, z:Math.cos(a) * r, y:(k + 1) * ROW_H - .3}); }
+});
+// герои садятся на трибуны по одному, в фоне, когда страница уже открылась
+async function makeCrowd(){
+  const ids = HEROES.map(h => h.id).sort(() => Math.random() - .5);
+  for (let i = 0; i < SEATS.length; i++) {
+    const s = SEATS[i], id = ids[i % ids.length];
+    try { await loadHero(id, true); } catch(e) { continue; }
+    const f = new Fighter(id);
+    f.root.position.set(s.x, s.y, s.z); f.root.rotation.y = Math.atan2(-s.x, -s.z); f.root.scale.setScalar(.42);
+    f.model.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    f.mixer.timeScale = .85 + Math.random() * .3;
+    const pool = ['idle', 'dance', 'wave', 'cheer', 'dance2'].filter(k => f.actions[k]);
+    f.play(rnd(pool)); f.mixer.update(Math.random() * 3);
+    CROWD.push({f, pool, next: 2 + Math.random() * 5});
+  }
+}
+let lastHype = 0;
+function updateFans(t, dt){
+  hype = Math.max(0, hype - dt * .35);
+  const burst = hype > .5 && lastHype <= .5; lastHype = hype;
+  CROWD.forEach(c => {
+    c.f.mixer.update(dt);
+    c.next -= dt;
+    if (burst) { c.f.play(c.f.actions.cheer ? 'cheer' : 'dance', .2); c.next = 2.5 + Math.random(); }
+    else if (c.next <= 0) { c.f.play(rnd(c.pool), .4); c.next = 3 + Math.random() * 5; }
+    // одноразовые анимации (помахать/радоваться) после конца возвращаем в танец
+    const a = c.f.cur; if (a && a.loop === THREE.LoopOnce && !a.isRunning()) c.f.play(Math.random() < .5 ? 'idle' : 'dance', .4);
+  });
+}initLasers();
+// большие экраны над трибунами
+function screenTex(){
+  const W = 1024, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#7c3aed'); g.addColorStop(1, '#db2777');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const txt = '3D-ЛАБОРАТОРИЯ'; let fs = 150; x.font = `900 ${fs}px Nunito, sans-serif`;
+  while (x.measureText(txt).width > W * .9) { fs -= 4; x.font = `900 ${fs}px Nunito, sans-serif`; }
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#22d3ee'; x.shadowBlur = 24; x.fillStyle = '#fff'; x.fillText(txt, W/2, H/2 + 6);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const scrTex = screenTex();
+{ // один большой экран по центру за ареной
+  const r = R0 + ROWS * ROW_D + 1.2, SW = 13, SH = SW * 300 / 1024;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(SW + .5, SH + .5, .3), new THREE.MeshStandardMaterial({color:0x111827, metalness:.7, roughness:.3}));
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({map:scrTex, toneMapped:false}));
+  const grp = new THREE.Group(); grp.add(frame); scr.position.z = .16; grp.add(scr);
+  grp.position.set(0, ROWS * ROW_H + 3.4, -r); grp.lookAt(0, 3, 0); scene.add(grp);
+}// прожекторы с лучами
+const beams = [];
+[[0x22d3ee, -1], [0xec4899, 1], [0xfde047, 0]].forEach(([c, sd], i) => {
+  const sp = new THREE.SpotLight(c, 160, 40, .32, .6); sp.position.set(sd * 9, 13, -6 + (sd === 0 ? -4 : 0)); scene.add(sp, sp.target);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 14, 32, 1, true), new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending}));
+  scene.add(cone); beams.push({sp, cone, ph:i * 2.1});
+});
+function updateBeams(t){
+  beams.forEach(b => {
+    b.sp.target.position.set(Math.sin(t * .6 + b.ph) * 4, 0, Math.cos(t * .45 + b.ph) * 3);
+    const from = b.sp.position, to = b.sp.target.position, mid = from.clone().add(to).multiplyScalar(.5);
+    b.cone.position.copy(mid); b.cone.lookAt(to); b.cone.rotateX(-Math.PI/2);
+    b.cone.scale.set(1, from.distanceTo(to) / 14, 1);
+  });
+}
+function makeRing(color){
+  const r = new THREE.Mesh(new THREE.RingGeometry(2.5, 2.85, 64), new THREE.MeshBasicMaterial({color, transparent:true, opacity:.85, side:THREE.DoubleSide}));
+  r.rotation.x = -Math.PI/2; r.position.y = .02; scene.add(r); return r;
+}
+const ringA = makeRing(0x22d3ee), ringB = makeRing(0xec4899);
+
+/* ============ БОЕЦ ============ */
+class Fighter {
+  constructor(heroId){
+    this.hero = heroById(heroId);
+    const g = MODELS[heroId];
+    this.root = new THREE.Group();
+    this.model = SkeletonUtils.clone(g.scene);
+    this.model.scale.setScalar(g.fit.s); this.model.position.y = g.fit.y;
+    this.root.add(this.model);
+    this.mats = [];
+    this.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false;
+      o.material = o.material.clone(); this.mats.push(o.material); } });
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.actions = {};
+    for (const [k, pats] of Object.entries(CLIPS)) {
+      let clip = null;
+      for (const p of pats) { clip = g.animations.find(c => p.test(c.name)); if (clip) break; }
+      if (!clip) continue;
+      const a = this.mixer.clipAction(clip);
+      if (ONCE.includes(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+      this.actions[k] = a;
+    }
+    this.cur = this.actions.idle; this.cur && this.cur.play();
+    this.spinLeft = 0; this.baseRotY = 0;
+    scene.add(this.root);
+  }
+  play(name, dur=.25){
+    const next = this.actions[name]; if (!next) return;
+    if (this.cur === next) { next.reset().play(); return; }
+    next.reset().setEffectiveWeight(1).fadeIn(dur).play();
+    if (this.cur) this.cur.fadeOut(dur);
+    this.cur = next;
+  }
+  async move(id){
+    const m = MOVES[id];
+    if (m.spin) { this.play('dance'); this.spinLeft += Math.PI*2; await sleep(1300); return; }
+    this.play(m.clip);
+    const a = this.actions[m.clip];
+    const clipSecs = a ? a.getClip().duration : 1;
+    await sleep(Math.min(m.secs || clipSecs, clipSecs + .2, 3.2) * 1000);
+  }
+  recolor(){
+    const c = new THREE.Color().setHSL(Math.random(), .9, .72);
+    this.mats.forEach(m => { m.color.copy(c); m.emissive = c.clone().multiplyScalar(.08); });
+  }
+  update(dt){
+    this.mixer.update(dt);
+    if (this.spinLeft > 0) { const s = Math.min(this.spinLeft, dt*Math.PI*2.2); this.spinLeft -= s; this.root.rotation.y += s; if (this.spinLeft <= 0) this.root.rotation.y = this.baseRotY; }
+  }
+  dispose(){ scene.remove(this.root); }
+  place(x, rotY){ this.root.position.set(x, 0, 0); this.root.rotation.y = this.baseRotY = rotY; }
+}
+
+// один шаг программы: движение, речь, цвет, пауза или своя эмоция
+async function runStep(f, s, side='A'){
+  if (s.id === 'say') { f.play('wave'); await speak(s.text || 'Привет!', side); return; }
+  if (s.id === 'color') { f.recolor(); await sleep(500); return; }
+  if (s.id === 'wait') { f.play('idle', .3); await sleep(1000); return; }
+  if (MOVES[s.id]) { await f.move(s.id); return; }
+  const b = block(s.id);
+  if (b.emo) { showEmo(`${b.icon} ${b.label}`); for (const x of b.emo.steps) await runStep(f, x, side); hideEmo(); }
+}
+
+/* ============ ЦИКЛ ============ */
+const clock = new THREE.Clock();
+let fighters = [];
+function resize(){ const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+  if (camMode === 'solo') camSolo(); else if (camMode === 'duel') camDuel(); }
+new ResizeObserver(resize).observe(canvas);
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  fighters.forEach(f => f && f.update(dt));
+  ringA.rotation.z += dt*.6; ringB.rotation.z -= dt*.6;
+  const t = clock.elapsedTime; updateFans(t, dt); updateBeams(t); updateLasers(t, dt); updatePatterns(t);
+  edge.material.color.setHSL((t * .05) % 1, .9, .6);
+  controls.update(); renderer.render(scene, camera);
+});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ============ РЕЧЬ, ВСПЛЫВАШКИ, КОНФЕТТИ ============ */
+const stage = document.getElementById('stage');
+// лучший русский голос нужного пола: сначала «живые» (Natural/Online в Edge), потом Google, потом любые русские
+function pickVoice(g){
+  const ru = speechSynthesis.getVoices().filter(v => /^ru/i.test(v.lang));
+  const F = /svetlana|dariya|daria|irina|milena|ekaterina|alena|female|женск|google/i, M = /dmitry|pavel|yuri|maxim|male|мужск/i;
+  const want = ru.filter(v => g === 'f' ? F.test(v.name) && !M.test(v.name) : M.test(v.name));
+  const best = l => l.find(v => /natural|online|neural/i.test(v.name)) || l[0];
+  return best(want) || best(ru);
+}
+speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+function speak(text, side='A', hero=null){
+  const b = document.getElementById('bub'+side);
+  if (!hero) { const f = side === 'B' ? fighters[1] : fighters[0]; hero = f && f.hero; }
+  const vc = (hero && hero.voice) || {g:'f', pitch:1.2, rate:1};
+  return new Promise(res => {
+    b.textContent = text; b.classList.add('show'); Music.duck(true);
+    let done = false; const fin = () => { if (done) return; done = true; setTimeout(() => { b.classList.remove('show'); Music.duck(false); res(); }, 300); };
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU';
+      const v = pickVoice(vc.g); if (v) u.voice = v;
+      // «живые» голоса и так естественные — сдвигаем их высоту мягче
+      const soft = v && /natural|online|neural/i.test(v.name);
+      const k = soft ? .3 : .22; u.pitch = Math.min(1.25, Math.max(.85, 1 + (vc.pitch - 1) * k)); u.rate = Math.min(1.08, Math.max(.95, 1 + (vc.rate - 1) * .5));
+      u.onend = fin; u.onerror = fin; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch(e) {}
+    setTimeout(fin, Math.max(2000, text.length*90));
+  });
+}
+const emoEl = document.getElementById('emoName');
+const showEmo = t => { emoEl.textContent = t; emoEl.classList.add('on'); };
+const hideEmo = () => emoEl.classList.remove('on');
+function pop(text, xPct, kind=''){
+  if (kind === 'combo') cheer(.8);
+  const d = document.createElement('div'); d.className = 'pop ' + kind; d.textContent = text; d.style.left = xPct + '%';
+  stage.appendChild(d); setTimeout(() => d.remove(), 1300);
+}
+function confetti(n=120){
+  cheer(1);
+  const cols = ['#fbbf24','#22d3ee','#ec4899','#a855f7','#22c55e','#f97316'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div'); c.className = 'confetti';
+    c.style.left = Math.random()*100 + '%'; c.style.background = rnd(cols);
+    c.style.animationDuration = (2 + Math.random()*2.5) + 's'; c.style.animationDelay = Math.random()*.8 + 's';
+    stage.appendChild(c); setTimeout(() => c.remove(), 5000);
+  }
+}
+const overlay = document.getElementById('overlay'), ovCard = document.getElementById('ovCard');
+function showOverlay(html){ ovCard.innerHTML = html; overlay.classList.add('on'); }
+function hideOverlay(){ overlay.classList.remove('on'); }
+
+/* ============ ПРОГРАММЫ (общий редактор) ============ */
+function makeEditor(listEl, getProg, opts={}){
+  const render = (active=-1) => {
+    const prog = getProg();
+    listEl.innerHTML = '';
+    if (opts.hat) { const h = document.createElement('li'); h.className = 'hat'; h.textContent = opts.hat; listEl.appendChild(h); }
+    if (!prog.length) { const e = document.createElement('li'); e.className = 'empty'; e.textContent = opts.empty || 'Пусто. Нажимай на блоки сверху 👆'; listEl.appendChild(e); opts.onChange && opts.onChange(); return; }
+    prog.forEach((s, i) => {
+      const b = block(s.id);
+      const li = document.createElement('li'); li.className = 'step' + (i === active ? ' active' : ''); li.style.background = b.grad; li.style.setProperty('--glow', b.glow);
+      const lbl = document.createElement('div'); lbl.className = 'lbl';
+      lbl.innerHTML = `<span class="num">${i + 1}</span><span class="ic">${b.icon}</span><span class="tx"></span>`; lbl.querySelector('.tx').textContent = b.label;
+      if (s.id === 'say') { const inp = document.createElement('input'); inp.value = s.text; inp.oninput = () => s.text = inp.value; lbl.appendChild(inp); }
+      li.appendChild(lbl);
+      [['↑', -1], ['↓', 1]].forEach(([t, d]) => { const bt = document.createElement('button'); bt.textContent = t;
+        bt.onclick = () => { const j = i + d; if (j < 0 || j >= prog.length) return; [prog[i], prog[j]] = [prog[j], prog[i]]; render(); }; li.appendChild(bt); });
+      const x = document.createElement('button'); x.textContent = '✕'; x.onclick = () => { prog.splice(i, 1); render(); }; li.appendChild(x);
+      listEl.appendChild(li);
+    });
+    opts.onChange && opts.onChange();
+  };
+  return render;
+}
+function makePalette(el, getIds, onAdd){
+  const render = () => {
+    el.innerHTML = '';
+    const ids = getIds(), groups = {};
+    ids.forEach(id => { const c = block(id).cat; (groups[c] = groups[c] || []).push(id); });
+    Object.keys(CATS).filter(c => groups[c]).forEach(c => {
+      const sec = document.createElement('div'); sec.className = 'grp';
+      sec.innerHTML = `<div class="grpName" style="color:${CATS[c].g[1]}">${CATS[c].name}</div><div class="grpRow"></div>`;
+      groups[c].forEach(id => { const b = block(id); const bt = document.createElement('button'); bt.className = 'blk' + (b.emo ? ' emo' : '');
+        bt.style.background = b.grad; bt.style.setProperty('--glow', b.glow);
+        bt.innerHTML = `<span class="ic">${b.icon}</span><span class="tx"></span>`; bt.querySelector('.tx').textContent = b.label;
+        bt.onclick = () => { bt.classList.remove('tap'); void bt.offsetWidth; bt.classList.add('tap'); onAdd(id); };
+        sec.querySelector('.grpRow').appendChild(bt); });
+      el.appendChild(sec);
+    });
+  };
+  render(); return render;
+}
+function makeHeroPicker(el, onPick){
+  HEROES.forEach(h => { const bt = document.createElement('button'); bt.className = 'hero'; bt.dataset.id = h.id;
+    bt.innerHTML = `<img class="face" data-face="${h.id}" src="faces/${h.id}.png" alt="">${h.name}`; bt.onclick = () => onPick(h.id); el.appendChild(bt); });
+  return id => el.querySelectorAll('.hero').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+}
+const emoIds = () => EMOS.map(e => 'emo:' + e.key);
+
+/* ============ МАСТЕРСКАЯ ============ */
+let busy = false;
+let trainHero = 'fox';
+const trainProg = [];
+const renderTrain = makeEditor(document.getElementById('trainProg'), () => trainProg,
+  {hat:'🚩 Когда нажат ▶ Запуск', empty:'Нажимай на блоки сверху — они встанут сюда по порядку 👆'});
+const renderTrainPal = makePalette(document.getElementById('trainPalette'), () => [...Object.keys(MOVES), ...Object.keys(EXTRA), ...emoIds()],
+  id => { trainProg.push({id, text: id === 'say' ? 'Привет, мама!' : ''}); renderTrain(); });
+const markTrain = makeHeroPicker(document.getElementById('trainHeroes'), id => { if (busy) return; trainHero = id; startTrain(); });
+function clearFighters(){ fighters.forEach(f => f.dispose()); fighters = []; }
+let showTok = 0;
+async function startTrain(){
+  const tok = ++showTok; markTrain(trainHero); await loadHero(trainHero); if (tok !== showTok) return;
+  clearFighters(); const f = new Fighter(trainHero); f.place(0, 0); fighters = [f]; Music.setMode('lobby');
+  ringA.position.x = 0; ringB.visible = false; ringA.visible = true;
+  document.getElementById('hud').classList.remove('on'); document.getElementById('round').classList.remove('on');
+  document.getElementById('bubA').style.left = '50%';
+  camSolo(); markTrain(trainHero);
+}
+document.getElementById('trainRun').onclick = async () => {
+  if (busy) return; const f = fighters[0];
+  if (!trainProg.length) { await speak('Добавь блоки, и я всё сделаю!'); return; }
+  busy = true; const btn = document.getElementById('trainRun'); btn.disabled = true;
+  const times = +document.getElementById('times').value;
+  const nm = document.getElementById('emoTitle').value.trim();
+  if (nm) showEmo(`${document.getElementById('emoIcon').value} ${nm}`);
+  for (let t = 0; t < times; t++) for (let i = 0; i < trainProg.length; i++) { renderTrain(i); await runStep(f, trainProg[i]); }
+  hideEmo(); f.play('idle', .4); renderTrain(); busy = false; btn.disabled = false;
+};
+document.getElementById('trainClear').onclick = () => { if (!busy) { trainProg.length = 0; renderTrain(); } };
+
+const flatten = steps => steps.flatMap(s => { const b = block(s.id); return b.emo ? flatten(b.emo.steps) : [{id:s.id, text:s.text || ''}]; });
+function renderMine(){
+  const el = document.getElementById('mine'); el.innerHTML = '';
+  EMOS.forEach(e => { const sp = document.createElement('span'); sp.textContent = `${e.icon} ${e.name} · ${e.steps.length} бл.`;
+    const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Удалить';
+    x.onclick = () => { EMOS = EMOS.filter(z => z !== e); saveEmos(); renderMine(); renderTrainPal(); renderTourPal(); };
+    sp.appendChild(x); el.appendChild(sp); });
+}
+document.getElementById('emoSave').onclick = () => {
+  const note = document.getElementById('emoNote');
+  const name = document.getElementById('emoTitle').value.trim();
+  if (trainProg.length < 2) { note.textContent = '⚠️ Собери эмоцию хотя бы из 2 блоков'; return; }
+  if (!name) { note.textContent = '⚠️ Придумай эмоции название'; document.getElementById('emoTitle').focus(); return; }
+  const e = {key: Date.now().toString(36), name, icon: document.getElementById('emoIcon').value, steps: flatten(trainProg).slice(0, 12)};
+  EMOS.push(e); saveEmos(); renderMine(); renderTrainPal(); renderTourPal();
+  note.textContent = `✅ Эмоция «${e.icon} ${name}» сохранена! Она в блоках и в турнире.`;
+  pop(`${e.icon} ${name}`, 50, 'combo'); confetti(60);
+};
+
+/* ============ ТУРНИР ============ */
+const T = {me:null, opp:[], round:0, combo:[]};
+const ROUND_NAMES = ['Раунд 1', 'Полуфинал', 'Финал'];
+const LEVEL_NAMES = ['лёгкий бот', 'сильный бот', 'БОСС 👑'];
+const markTour = makeHeroPicker(document.getElementById('tourHeroes'), id => { if (busy) return; T.me = id; markTour(id); showPicked(id, true); });
+const renderTour = makeEditor(document.getElementById('tourProg'), () => T.combo, {
+  empty:'Добавь 5 движений. Ищи связки — за них больше очков! 👇',
+  onChange: () => { document.getElementById('cnt').textContent = T.combo.length; document.getElementById('fight').disabled = T.combo.length !== 5 || busy; }
+});
+const renderTourPal = makePalette(document.getElementById('tourPalette'), () => [...MOVE_IDS, ...emoIds()],
+  id => { if (T.combo.length >= 5) return; T.combo.push({id}); renderTour(); });
+document.getElementById('combos').innerHTML = COMBOS.map(c => `<b>${MOVES[c.a].icon} ${MOVES[c.a].label} → ${MOVES[c.b].icon} ${MOVES[c.b].label}</b> = ${c.name} +${c.bonus}`).join('<br>') +
+  '<br>🔁 Одно движение два раза подряд = −3<br>🌈 Все 5 разные = +3<br>✨ Своя эмоция из Мастерской = очки всех её движений +1';
+document.getElementById('tourClear').onclick = () => { if (!busy) { T.combo.length = 0; renderTour(); } };
+
+function renderPath(){
+  document.getElementById('path').innerHTML = T.opp.map((o, i) => {
+    const h = heroById(o); const st = i < T.round ? '✅' : i === T.round ? '⚔️' : '🔒';
+    const face = `<img src="faces/${o}.png" style="width:24px;height:24px;border-radius:50%;vertical-align:middle">`;
+    return `<div class="${i === T.round ? 'cur' : ''}"><span>${ROUND_NAMES[i]}: ${face} ${h.name}</span><span>${st}</span></div>`;
+  }).join('');
+}
+async function setupDuel(){
+  const tok = ++showTok; busy = true; await Promise.all([loadHero(T.me), loadHero(T.opp[T.round])]); busy = false; if (tok !== showTok) return;
+  clearFighters();
+  const a = new Fighter(T.me), b = new Fighter(T.opp[T.round]);
+  a.place(-4.4, .5); b.place(4.4, -.5); fighters = [a, b];
+  ringA.visible = ringB.visible = true; ringA.position.x = -4.4; ringB.position.x = 4.4;
+  document.getElementById('bubA').style.left = '30%';
+  document.getElementById('nmA').textContent = heroById(T.me).name;
+  document.getElementById('nmB').textContent = heroById(T.opp[T.round]).name;
+  document.getElementById('tagB').textContent = LEVEL_NAMES[T.round].toUpperCase();
+  document.getElementById('scA').textContent = 0; document.getElementById('scB').textContent = 0;
+  document.getElementById('hud').classList.add('on');
+  const r = document.getElementById('round'); r.textContent = `${ROUND_NAMES[T.round]} · против: ${LEVEL_NAMES[T.round]}`; r.classList.add('on');
+  camDuel(); renderPath(); renderTour(); Music.setMode(T.round === 2 ? 'boss' : 'battle');
+  T.opp.slice(T.round + 1).forEach(id => loadHero(id)); // следующих соперников подгружаем заранее
+}
+document.getElementById('tourStart').onclick = () => {
+  if (!T.me) { pop('Сначала выбери бойца! 👆', 50, 'bad'); return; }
+  const others = HEROES.map(h => h.id).filter(id => id !== T.me).sort(() => Math.random() - .5);
+  T.opp = others.slice(0, 3); T.round = 0; T.combo.length = 0;
+  document.getElementById('tourPick').classList.add('hidden'); document.getElementById('tourBattle').classList.remove('hidden');
+  setupDuel();
+};
+async function perform(f, combo, side){
+  const scEl = document.getElementById('sc' + side), x = side === 'A' ? 30 : 70;
+  const steps = scoreSteps(combo); let sum = 0;
+  for (let i = 0; i < combo.length; i++) {
+    if (side === 'A') renderTour(i);
+    const p = runStep(f, {id:combo[i]}, side);
+    await sleep(350);
+    sum += steps[i].pts; scEl.textContent = sum; pop(steps[i].text, x, steps[i].kind);
+    await p;
+  }
+  if (steps.length > combo.length) { const s = steps[steps.length-1]; sum += s.pts; scEl.textContent = sum; pop(s.text, x, s.kind); await sleep(700); }
+  f.play('idle', .3);
+  return sum;
+}
+document.getElementById('fight').onclick = async () => {
+  if (busy || T.combo.length !== 5) return;
+  busy = true; renderTour();
+  const [me, bot] = fighters;
+  document.getElementById('scA').textContent = 0; document.getElementById('scB').textContent = 0;
+  const botC = botCombo(T.round);
+  await speak('Смотри и учись!', 'B');
+  const sB = await perform(bot, botC, 'B');
+  await sleep(400);
+  await speak('Моя очередь!', 'A');
+  const sA = await perform(me, T.combo.map(s => s.id), 'A');
+  await sleep(500);
+  const botLine = botC.map(id => MOVES[id].icon).join(' ');
+  if (sA > sB) {
+    me.play('cheer'); bot.play('fall'); confetti(80); Music.fanfare();
+    await sleep(2000); me.play('dance');
+    if (T.round === 2) {
+      confetti(220); Music.fanfare(); speak('Я чемпион!', 'A');
+      showOverlay(`<div style="font-size:70px">🏆</div><h1>ЧЕМПИОН!</h1><p>${heroById(T.me).name} выиграл турнир и победил Босса со счётом ${sA}:${sB}!</p>
+        <button class="big" id="again">🔄 Новый турнир</button>`);
+      document.getElementById('again').onclick = () => { hideOverlay(); resetTour(); };
+    } else {
+      showOverlay(`<div style="font-size:56px">🥇</div><h1>ПОБЕДА ${sA}:${sB}</h1><p>Комбо соперника было: ${botLine}<br>Следующий соперник сильнее!</p>
+        <button class="big" id="next">➡️ Следующий бой</button>`);
+      document.getElementById('next').onclick = () => { hideOverlay(); T.round++; T.combo.length = 0; setupDuel(); };
+    }
+  } else {
+    bot.play('cheer'); me.play(sA === sB ? 'wave' : 'fall');
+    await sleep(1500);
+    showOverlay(`<div style="font-size:56px">${sA === sB ? '🤝' : '💥'}</div><h1>${sA === sB ? 'НИЧЬЯ' : 'ПОРАЖЕНИЕ'} ${sA}:${sB}</h1>
+      <p>Комбо соперника: ${botLine}<br>Поменяй порядок движений и найди связки — и попробуй ещё раз!</p>
+      <button class="big" id="retry">🔁 Переиграть</button>`);
+    document.getElementById('retry').onclick = () => { hideOverlay(); setupDuel(); };
+  }
+  busy = false; renderTour();
+};
+function resetTour(){
+  T.me = null; T.round = 0; T.combo.length = 0; markTour(null);
+  document.getElementById('tourPick').classList.remove('hidden'); document.getElementById('tourBattle').classList.add('hidden');
+  showLineup();
+}
+function showLineup(){ showPicked(T.me || HEROES[0].id, false); }
+async function showPicked(id, greet){
+  const tok = ++showTok; await loadHero(id); if (tok !== showTok) return; Music.setMode('lobby');
+  clearFighters(); document.getElementById('hud').classList.remove('on'); document.getElementById('round').classList.remove('on');
+  const f = new Fighter(id); f.place(0, 0); fighters = [f];
+  ringA.visible = true; ringA.position.x = 0; ringB.visible = false;
+  document.getElementById('bubA').style.left = '50%';
+  camSolo();
+  if (greet) { f.play(f.actions.cheer ? 'cheer' : 'wave', .2); speak('Я в деле!', 'A', f.hero); }
+  else setTimeout(() => f.play('dance'), 300);
+}/* ============ РЕЖИМЫ ============ */
+/* ============ МУЗЫКА (сочиняется прямо в браузере) ============ */
+const Music = (() => {
+  // треки из Suno: Мастерская, Турнир, Финал с Боссом
+  const LISTS = {lobby:['work1', 'work2', 'work3'], battle:['tour1', 'tour2'], boss:['boss']};
+  const VOL = .45;
+  let on = true; try { on = localStorage.getItem('lab_music') !== 'off'; } catch(e) {}
+  let started = false, mode = 'lobby', cur = null, duckK = 1;
+  const idx = {lobby:Math.floor(Math.random() * 3), battle:0, boss:0};
+  const target = () => (on ? VOL : 0) * duckK;
+  function fade(a, to, ms, done){
+    const from = a.volume, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / ms); a.volume = from + (to - from) * k;
+      if (k < 1) requestAnimationFrame(step); else done && done(); };
+    requestAnimationFrame(step);
+  }
+  function playNext(){
+    const list = LISTS[mode], name = list[idx[mode] % list.length]; idx[mode]++;
+    const a = new Audio(`music/${name}.mp3`); a.volume = 0; a.onended = () => { if (cur === a) playNext(); };
+    const old = cur; cur = a;
+    a.play().then(() => fade(a, target(), 1200)).catch(() => {});
+    if (old) fade(old, 0, 1200, () => old.pause());
+  }
+  function init(){ if (started) return; started = true; playNext(); }
+  function setMode(m){ if (mode === m) return; mode = m; if (started) playNext(); }
+  function duck(down){ duckK = down ? .35 : 1; if (cur) fade(cur, target(), 300); }
+  function toggle(){ on = !on; try { localStorage.setItem('lab_music', on ? 'on' : 'off'); } catch(e) {}
+    if (!started) init(); else if (cur) fade(cur, target(), 300); return on; }
+  // короткие фанфары на победу — поверх трека
+  let ctx = null;
+  function fanfare(){
+    if (!on) return;
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return; }
+    const t = ctx.currentTime + .05, hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    [[72, 0], [76, .12], [79, .24], [84, .38]].forEach(([n, d]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = hz(n);
+      g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.22, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + .5);
+      o.connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + .6); });
+  }
+  return {init, setMode, fanfare, duck, toggle, get on(){ return on; }};
+})();
+// звук можно включить только после первого нажатия (так требуют браузеры)
+document.addEventListener('pointerdown', () => Music.init(), {once:true});
+{
+  const b = document.createElement('button'); b.id = 'musicBtn';
+  Object.assign(b.style, {position:'absolute', right:'14px', top:'12px', zIndex:6, border:'0', borderRadius:'12px', padding:'7px 11px',
+    font:'900 16px Nunito, sans-serif', background:'#0008', color:'#fff', cursor:'pointer'});
+  const label = () => b.textContent = Music.on ? '🔊 Музыка' : '🔇 Музыка';
+  label(); b.onclick = e => { e.stopPropagation(); Music.toggle(); label(); };
+  stage.appendChild(b);
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  if (busy) return; hideOverlay();
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  const tour = b.dataset.mode === 'tour';
+  document.getElementById('train').classList.toggle('hidden', tour);
+  document.getElementById('tour').classList.toggle('hidden', !tour);
+  if (tour) resetTour(); else startTrain();
+});
+
+/* ============ ЗАГРУЗКА ============ */
+// подгоняем рост героя и убираем «уезжание» при беге (оставляем только вверх-вниз)
+function prepare(g){
+  // меряем в позе ожидания: размер «в покое» у моделей Meshy бывает неверным
+  const idle = g.animations.find(c => /^idle/i.test(c.name));
+  if (idle) { const mx = new THREE.AnimationMixer(g.scene); mx.clipAction(idle).play(); mx.update(.05); }
+  g.scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g.scene, true);
+  const h = box.max.y - box.min.y || 1, s = HERO_H / h;
+  g.fit = {s, y: -box.min.y * s};
+  g.animations.forEach(clip => clip.tracks.forEach(t => {
+    if (!/hips\.position$/i.test(t.name)) return;
+    const v = t.values, x0 = v[0], z0 = v[2];
+    for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i+2] = z0; }
+  }));
+}
+// модели грузим только когда героя выбрали
+const loader = new GLTFLoader();
+const LOADING = {};
+const hl = document.createElement('div'); hl.id = 'heroLoad'; stage.appendChild(hl);
+Object.assign(hl.style, {position:'absolute', left:'50%', top:'45%', transform:'translateX(-50%)', background:'#000a', color:'#fff',
+  font:'800 18px Nunito, sans-serif', padding:'10px 18px', borderRadius:'14px', display:'none', zIndex:4});
+let waiting = 0;
+function loadHero(id, silent=false){
+  if (MODELS[id]) return Promise.resolve(MODELS[id]);
+  if (!LOADING[id]) LOADING[id] = new Promise((res, rej) => loader.load(`heroes/${id}.glb`, g => { prepare(g); MODELS[id] = g; res(g); }, undefined, rej));
+  if (silent) return LOADING[id];
+  waiting++; hl.textContent = `Зову героя: ${heroById(id).name}…`; hl.style.display = 'block';
+  return LOADING[id].finally(() => { if (--waiting <= 0) { waiting = 0; hl.style.display = 'none'; } });
+}
+// служебное: снять портреты всех героев и сохранить картинками (вызывается вручную: makeFaces())
+async function makeFaces(){
+  const R = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+  R.setSize(192, 192); R.setPixelRatio(1);
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x4b3a8a, 2.4));
+  const l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(1.5, 3, 4); sc.add(l);
+  const cam = new THREE.PerspectiveCamera(28, 1, .1, 80);
+  for (const h of HEROES) {
+    await loadHero(h.id);
+    const f = new Fighter(h.id); scene.remove(f.root); sc.add(f.root); f.mixer.update(.4);
+    f.root.updateMatrixWorld(true);
+    const head = f.model.getObjectByName('mixamorigHead');
+    const p = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, HERO_H*.85, 0);
+    const k = HERO_H / 4.4; p.y += .25 * k;
+    const zoom = {girl:.8, cyber:.6, crystal:.86, gorilla:.76, astro:1.35}[h.id] || 1; // кого ближе, кого дальше
+    const lift = {gorilla:-.12, girl:.06, cyber:-.08, crystal:-.08, chameleon:-.1}[h.id] || 0; // сдвинуть лицо выше в кружке
+    const look = p.clone(); look.y -= lift * k;
+    cam.position.set(p.x, look.y + .05 * k, p.z + 3.1 * k * zoom); cam.lookAt(look);
+    R.render(sc, cam);
+    const blob = await new Promise(r => R.domElement.toBlob(r, 'image/png'));
+    await fetch(`save/faces/${h.id}.png`, {method:'POST', body:blob});
+    sc.remove(f.root);
+  }
+  R.dispose(); return 'faces saved';
+}
+window.makeFaces = makeFaces;
+const loadEl = document.getElementById('loading');
+loadHero(trainHero).then(() => {
+  loadEl.remove(); renderTrain(); renderTour(); renderMine(); startTrain();
+  setTimeout(() => makeCrowd(), 1500); // зрители подтягиваются после старта
+}).catch(err => { loadEl.textContent = 'Не получилось загрузить героя 😔'; console.error(err); });
+</script>
+</body>
+</html>
